@@ -1,119 +1,120 @@
-# IRCC Wiki — Publishing Posts (Internal & External)
+# IRCC — How to Publish (Internal & External)
 
-This repo is a Hugo site deployed via GitHub Pages. Posts live under `content/posts/` and are discovered by the home page, tag facet, and search UI. This page explains:
+This site is a **Next.js static export** (via `next export`) deployed to GitHub Pages at **irchaos.club**.  
+Posts are Markdown files parsed by **Contentlayer** and rendered with Tailwind Typography + syntax highlighting.  
+This page covers:
 
-* which front-matter fields are required/optional,
-* how to publish an **internal** post (full article in our site),
-* how to publish an **external** post (linking out),
-* how images & code blocks work,
-* and the PR → publish flow on GitHub Pages.
+- where posts live,
+- front-matter you can use,
+- how to publish **internal** (full) vs **external** (link-out) posts,
+- images & code blocks,
+- local preview & PR → publish flow (GitHub Pages),
+- quick troubleshooting.
 
 ---
 
 ## Where posts live
 
-* **Internal post (preferred):**
-  Create a *page bundle*: `content/posts/<slug>/index.md`
-  Put any images or attachments alongside `index.md` in the same folder.
-* **External link post:**
-  Same location, but the file usually contains only front matter.
+- Create one folder per post under `content/`:
 
-> The **slug** (folder name) becomes the URL path. Keep it lowercase with hyphens.
+```
+content/
+  <slug>/
+    index.md
+```
+
+- **Slug rules:** lowercase, hyphens, no spaces. The slug becomes the URL path: `https://irchaos.club/<slug>`.
+
+> Note: Unlike Hugo page bundles, images for this site **do not** go next to `index.md`. See “Images” below.
 
 ---
 
-## Front matter schema
+## Front matter schema (what the site understands)
 
-These fields are read by the list view (`index.html`), filters, and the post template:
+From `contentlayer.config.ts`, the supported fields are:
 
-### Required (for all posts)
-
-* `title` — The display title shown everywhere.
-* `date` — Publish date (ISO8601, UTC recommended). Powers sorting and “time range” filters.
-* `authors` *(array)* or `author` *(string)* — Shown as pills, used by the “Contributors” facet.
-* `description` *(string)* — Short summary used in the right-side **Details** panel on the home page.
-  If omitted, we fall back to Hugo’s `.Description` or `.Summary`, which may be truncated or “half-baked.”
-* `readingTime` *(integer)* — The amount of time, in minutes, you think it will take to read your article.
-### Required (only for external link posts)
-
-* `external` — Absolute URL to the article you’re linking to.
-  When present, the UI labels the row as **external** and the list links out.
+### Required
+- `title` *(string)*
+- `date` *(date)* — ISO format recommended, e.g. `2025-10-12`.
 
 ### Recommended
+- `authors` *(list of strings)* — used by the UI/filters.
+- `tags` *(list of strings)* — short, lowercase; helps filtering.
+- `description` *(string)* — short teaser used in lists/RSS.
 
-* `tags` *(array of short, lowercase strings)* — Used by filters & chips; max three show in the table.
+### Optional
+- `readingTime` *(number)* — minutes; shown in the UI if present.
+- `external` *(string URL)* — if set, the post is treated as an **external link** (list row opens the URL; RSS points to it).
 
-### Optional (supported by the post page ribbons/UI)
-
-* `query` *(string)* — Shown under the **Query** ribbon at the top of a post.
-* `timerange` *(string)* — Shown under the **Time** ribbon (e.g., `2025-10-10..2025-10-12`).
-* `draft` *(bool)* — Hugo will hide drafts unless you run with `-D`.
+> Don’t add fields that aren’t in the schema (e.g., `draft`) unless we update `contentlayer.config.ts` to include them.
 
 ---
 
-## Templates: copy-paste front matter
+## Templates you can copy
 
-### Internal post
-
+### Internal post (full article on irchaos.club)
 ```yaml
 ---
 title: "Memory hints that hide in plain sight"
-date: 2025-10-12T09:05:43Z
+date: "2025-10-12"
 authors: ["humpty_tony"]
 tags: ["dfir", "memory"]
 description: "Subtle memory artifacts that kick off useful DFIR pivots."
-
-# draft: true
+readingTime: 7
 ---
 ```
 
-Then write markdown content under the front matter. Images: see below.
+Then write your Markdown body below the front matter.
 
-### External post
-
+### External post (links out to another site)
 ```yaml
 ---
-title: "External test"
-date: 2025-10-12T09:05:43Z
+title: "Shadow Copies: weird collisions"
+date: "2025-10-12"
 authors: ["humpty_tony", "BunchOfWetFrongs"]
-tags: ["dfir", "memory", "bleh", "bleh2", "bleh3"]
-description: "Link-only post that points to an external article."
+tags: ["dfir", "windows"]
+description: "Notes and cases around VSS artifacts."
 external: "https://example.com/blog/shadow-copies-collisions"
 ---
 ```
 
-No body content required. The list will show an **external** pill and open in a new tab.
+No body is required. The home page shows an **external** link and opens in a new tab.  
+Our RSS generator includes externals (with a “Read on original site →” in the item content).
 
 ---
 
-## Images (internal posts)
+## Images (where to put them & how to reference)
 
-Use page bundles so paths are simple:
+Put all images under **`/public`** so they’re served statically by Next:
 
 ```
-content/
-  posts/
-    memory-hints/
-      index.md
-      triage.png
-      tiny-gif.gif
+public/
+  images/
+    posts/
+      <slug>/
+        hero.jpg
+        diagram.png
 ```
 
-In `index.md`, reference images with relative paths:
+Reference them in Markdown using absolute paths:
 
 ```md
-![triage view](./triage.png)
+![Diagram](/images/posts/<slug>/diagram.png "Optional title")
 ```
 
-Hugo will copy them as part of the page. All images auto-scale to the container on mobile.
+**Do not** use `./diagram.png` next to `index.md` — that pattern isn’t wired up in this repo.
 
-> Tip: Prefer PNG/JPG/WebP; keep widths ~1400–1800px; use descriptive alt text.
+Tips:
+- Use descriptive `alt` text.
+- Prefer PNG/JPG/WebP; ~1400–1800px width for hero/diagrams.
+- Images auto-scale in the `.prose` content area.
 
 ---
 
-## Code blocks
+## Tables, task lists, and code blocks
 
-Use fenced code blocks. Syntax highlight works via Hugo’s highlighter/theme.
+- **GFM features** (tables, strikethrough, task lists, autolinks) are enabled via `remark-gfm`.
+- Use fenced code blocks with a language for highlighting:
 
 <pre>
 ```bash
@@ -126,94 +127,101 @@ Security
 ```
 </pre>
 
-Long lines will scroll horizontally inside the code block on mobile (no layout break).
+- Very long lines scroll horizontally inside the code block (we normalize padding so there isn’t a “double box”).
+- Tables use pipe-syntax:
 
----
-
-## Writing guidelines (what the UI expects)
-
-* **Titles**: concise; title case or sentence case—be consistent.
-* **Authors**: prefer the `authors: ["name1","name2"]` array. The list view pills rely on it.
-* **Tags**: short, lowercase nouns (`memory`, `telemetry`, `windows`). Avoid duplicates/synonyms.
-* **Description**: one or two sentences. This is what readers see in the right-hand **Details** panel on the landing page.
-* **Query/Time ribbons**: optional, but handy for reproducibility.
-* **Reading Time**: The amount of time you think the reader will take to go through your article.
-
----
-
-## Preview locally
-
-1. Install Hugo (extended).
-2. Run:
-
-```bash
-hugo server -D
+```md
+| Artifact | Useful? | Notes               |
+|---------:|:-------:|---------------------|
+| Shimcache|   ✅     | Last mod timestamps |
 ```
 
-* Visit [http://localhost:1313/](http://localhost:1313)
-* Switch themes using the top-right menu to sanity-check contrast.
-* Test mobile with your browser devtools (Pixel/iPhone presets).
+---
+
+## Local preview
+
+```bash
+npm i
+npm run dev
+# Opens http://localhost:3000
+```
+
+- Put your draft at `content/<slug>/index.md`.
+- If you also want RSS locally:
+  - one-off: `node scripts/generate-rss.mjs` → check `public/rss.xml`
+  - or run the watcher if configured (`npm run rss:watch`).
 
 ---
 
-## GitHub PR → Publish flow
+## GitHub PR → publish flow
 
-The site is built by GitHub Pages from the default branch.
+1) **Create a branch**
+```bash
+git checkout -b post/<slug>
+```
 
-1. **Create a branch**
-   `git checkout -b post/<short-slug>` (e.g., `post/memory-hints`)
+2) **Add your post**
+```
+content/<slug>/index.md
+public/images/posts/<slug>/...   # if you have images
+```
 
-2. **Add your post**
+3) **Preview locally**
+- Title/date/authors/tags/description render correctly on home.
+- External posts open in a new tab and show the external pill.
+- Tables & code blocks look good on mobile/desktop.
 
-   * Internal: `content/posts/<slug>/index.md` (+ images in same folder)
-   * External: `content/posts/<slug>/index.md` with only the front matter above
+4) **Commit & open PR**
+```bash
+git add content/<slug> public/images/posts/<slug>
+git commit -m "post: <Title>"
+git push -u origin post/<slug>
+```
+Open a PR. Paste your front matter and (optionally) a screenshot.
 
-3. **Preview locally** (see above), lint your front matter, and check:
+5) **Merge**
+- GitHub Actions runs `npm run static` (build + export).
+- We write `public/rss.xml` at build time; Pages deploys `out/` to **irchaos.club**.
+- A `CNAME` with `irchaos.club` is shipped; HTTPS enforced.
 
-   * Title, date, authors, tags render correctly on the **home** table
-   * Description appears in the **Details** panel
-   * External posts show the **external** pill and open in a new tab
-   * Outline (H2/H3) is reasonable on mobile (no super-long headings)
+---
 
-4. **Commit & push**
+## How the RSS feed works (quick)
 
-   ```bash
-   git add content/posts/<slug>
-   git commit -m "post: <short title>"
-   git push -u origin post/<short-slug>
-   ```
+- Built at **postbuild** by `scripts/generate-rss.mjs`.
+- Includes **both** internal and external posts.
+- Uses `NEXT_PUBLIC_SITE_URL` (set in CI) for absolute URLs.
+- Lives at `/rss.xml` (linked in the footer and `<head>`).
 
-5. **Open a Pull Request**
-
-   * PR title: `post: <Title>`
-   * In the PR description, paste the front matter and a screenshot if useful.
-
-6. **Review & merge**
-
-   * CI/Pages build will run after merge.
-   * GitHub Pages publishes automatically; allow a minute or two and hard-refresh the site.
-
-> If the post should **not** go live immediately, set `draft: true` and note it in the PR. Remove the flag (follow-up PR) when ready.
+If your reader only shows the latest item, ensure:
+- `public/rss.xml` contains multiple `<item>` entries,
+- the CDATA escaping fix is present (we included it),
+- CI sets `NEXT_PUBLIC_SITE_URL=https://irchaos.club`.
 
 ---
 
 ## Troubleshooting
 
-* **Description not showing in Details:** Ensure the field is `description:` (exact key). We prefer this over `.Summary`.
-* **Authors column overlaps title on the home page:** Keep `authors` as an array; very long author lists will wrap within the column.
-* **Mobile horizontal scroll on post page:** Keep H2/H3 headings reasonably short; images auto-scale; tables/long code scroll inside their boxes.
+- **404 for `/rss.xml` locally:** serve the **exported** folder:
+  ```bash
+  npm run static
+  python3 -m http.server -d out 3000
+  ```
+- **Image doesn’t load:** ensure the path starts with `/images/...` and the file exists under `public/images/...`.
+- **Tables render as plain text:** ensure you’re using pipe-syntax and that you’re on the version with `remark-gfm` enabled (we are).
+- **Extra black box around code:** you’re on the fixed styles; if not, merge the CSS that moves padding to `code.hljs`.
 
 ---
 
-## Quick checklist (before PR)
+## Pre-PR checklist
 
-* [ ] `title`, `date`, `authors` present
-* [ ] `external` set (only for link posts)
-* [ ] `tags` added (2–5), lowercase
-* [ ] `description` written (1–2 sentences)
-* [ ] `readingTime` added
-* [ ] Optional `query` / `timerange` filled if relevant
-* [ ] Local preview looks good on desktop & mobile
-* [ ] Images referenced via relative paths in a page bundle
+- [ ] `content/<slug>/index.md` created (slug is lowercase-hyphenated)
+- [ ] `title` and `date` set
+- [ ] `authors`, `tags`, `description` added
+- [ ] `readingTime` (approx minutes) added
+- [ ] For external posts: `external` URL set
+- [ ] Images in `public/images/posts/<slug>/` and referenced via `/images/posts/<slug>/...`
+- [ ] Local preview looks good on mobile & desktop
+- [ ] (Optional) RSS regenerated locally for sanity
 
-That’s it—happy posting!
+That’s it—happy publishing!
